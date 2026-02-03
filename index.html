@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Task Manager - PrimeTrade Intern Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f9f9f9;
+    }
+    h1, h2 { color: #333; }
+    input, button {
+      padding: 10px;
+      margin: 8px 0;
+      font-size: 16px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: #45a049; }
+    #logout { background: #f44336; }
+    #logout:hover { background: #da190b; }
+    ul { list-style: none; padding: 0; }
+    li {
+      background: white;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    pre#output {
+      background: #ffebee;
+      color: #c62828;
+      padding: 12px;
+      border-radius: 4px;
+      white-space: pre-wrap;
+      min-height: 60px;
+    }
+    .success { background: #e8f5e9 !important; color: #2e7d32 !important; }
+  </style>
+</head>
+<body>
+  <h1>Task Manager</h1>
+
+  <div id="auth-section">
+    <h2>Register / Login</h2>
+    <input id="email" placeholder="Email" type="email" required>
+    <input id="password" placeholder="Password" type="password" required>
+
+    <button onclick="register('user')">Register as User</button>
+    <button onclick="register('admin')">Register as Admin</button>
+    <button onclick="login()">Login</button>
+  </div>
+
+  <div id="dashboard" style="display:none;">
+    <h2>Tasks Dashboard</h2>
+    <button id="logout" onclick="logout()">Logout</button>
+
+    <input id="title" placeholder="Task Title" required>
+    <input id="desc" placeholder="Description (optional)">
+    <button onclick="createTask()">Add Task</button>
+
+    <ul id="tasks"></ul>
+  </div>
+
+  <pre id="output">Status messages will appear here...</pre>
+
+  <script>
+    const API = "http://127.0.0.1:8000";  
+    // ↑ Change to your Render URL when deployed, e.g.:
+    // const API = "https://your-app-name.onrender.com";
+
+    let token = localStorage.getItem("token") || "";
+    const output = document.getElementById("output");
+    const authSection = document.getElementById("auth-section");
+    const dashboard = document.getElementById("dashboard");
+
+    function showMessage(msg, isSuccess = false) {
+      output.className = isSuccess ? "success" : "";
+      output.innerText = typeof msg === 'object' 
+        ? JSON.stringify(msg, null, 2) 
+        : msg;
+    }
+
+    async function apiCall(method, path, body = null, isForm = false) {
+      const headers = isForm ? {} : { "Content-Type": "application/json" };
+      if (token && !isForm) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(API + path, {
+        method,
+        headers,
+        body: isForm ? body : (body ? JSON.stringify(body) : null)
+      });
+
+      if (!res.ok) {
+        let errorData;
+        try { errorData = await res.json(); } catch {}
+        throw errorData || { detail: `HTTP ${res.status} - ${res.statusText}` };
+      }
+
+      return res.json();
+    }
+
+    async function login() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMessage("Please enter email and password");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("username", email);
+      formData.append("password", password);
+
+      try {
+        const data = await apiCall("POST", "/login", formData, true);
+        token = data.access_token;
+        localStorage.setItem("token", token);
+        showMessage("Logged in successfully!", true);
+        showDashboard();
+        loadTasks();
+      } catch (err) {
+        showMessage(err.detail || "Login failed. Check credentials.");
+      }
+    }
+
+    async function register(role = "user") {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      if (!email || !password) {
+        showMessage("Please enter email and password");
+        return;
+      }
+
+      try {
+        await apiCall("POST", "/register", { email, password, role });
+        showMessage(`Registered as ${role}! Now click Login.`, true);
+      } catch (err) {
+        showMessage(err.detail || "Registration failed.");
+      }
+    }
+
+    async function createTask() {
+      const title = document.getElementById("title").value.trim();
+      const description = document.getElementById("desc").value.trim();
+
+      if (!title) {
+        showMessage("Task title is required");
+        return;
+      }
+
+      try {
+        await apiCall("POST", "/tasks/", { title, description });
+        showMessage("Task created!", true);
+        document.getElementById("title").value = "";
+        document.getElementById("desc").value = "";
+        loadTasks();
+      } catch (err) {
+        showMessage(err.detail || "Failed to create task");
+      }
+    }
+
+    async function loadTasks() {
+      try {
+        const tasks = await apiCall("GET", "/tasks/");
+        const ul = document.getElementById("tasks");
+        ul.innerHTML = tasks.length === 0 
+          ? "<li>No tasks yet. Add one above!</li>"
+          : tasks.map(t => `<li><strong>${t.title}</strong>${t.description ? ` — ${t.description}` : ''} (${t.completed ? "Done" : "Pending"})</li>`).join("");
+      } catch (err) {
+        showMessage(err.detail || "Failed to load tasks. Please login again.");
+        logout(); // auto-logout on auth error
+      }
+    }
+
+    function logout() {
+      token = "";
+      localStorage.removeItem("token");
+      showMessage("Logged out.", true);
+      authSection.style.display = "block";
+      dashboard.style.display = "none";
+    }
+
+    function showDashboard() {
+      authSection.style.display = "none";
+      dashboard.style.display = "block";
+    }
+
+    // Auto-login if token exists
+    if (token) {
+      showDashboard();
+      loadTasks();
+    }
+  </script>
+</body>
+</html>
