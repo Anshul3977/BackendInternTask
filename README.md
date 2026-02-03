@@ -3,9 +3,10 @@
 **Anshul Palarpwar** • Final Year B.Tech CSE • RCOEM Nagpur • Feb 2026
 
 ## Live Demo
-**Backend API**: https://your-app-name.onrender.com  
-**Swagger Docs**: https://your-app-name.onrender.com/docs  
-**Frontend UI**: Open `index.html` (or host on Netlify)
+**Backend API**:https://backendinterntask-k86q.onrender.com 
+**Swagger Docs**:https://backendinterntask-k86q.onrender.com/docs
+(Free tier note: Initial request may take 30–90 seconds to wake the instance)
+**Frontend UI**:https://cool-moxie-aa646f.netlify.app/
 
 ## Features Implemented
 - JWT Authentication with bcrypt hashing
